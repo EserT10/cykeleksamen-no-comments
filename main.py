@@ -17,7 +17,7 @@
 
 from uthingsboard.client import TBDeviceMqttClient
 import time
-from machine import reset, UART, Pin
+from machine import reset, UART, Pin, PWM
 import dht
 import gc
 import secrets
@@ -37,6 +37,34 @@ dht11 = dht.DHT11(Pin(dht11_pin))
 telemetry_interval = 1000
 next_telemetry_time = time.ticks_ms()
 
+# LED lys
+RED_PIN = 26
+YELLOW_PIN = 12
+GREEN_PIN = 13
+
+led1 = Pin(RED_PIN, Pin.OUT)
+led1.value(0)
+
+led2 = Pin(YELLOW_PIN, Pin.OUT)
+led2.value(1)
+
+led3 = Pin(GREEN_PIN, Pin.OUT)
+led3.value(0)
+
+# Buzzer
+BUZZER_PIN = 14
+buzzer_pin = Pin(BUZZER_PIN, Pin.OUT)
+buzzer_pwm = PWM(buzzer_pin, duty=0)
+
+# PB1 - manuel test
+BUTTON_PIN = 4
+button = Pin(BUTTON_PIN, Pin.IN)
+
+# Buzzerens non-blocking timer
+current_frequency = 440
+frequency_interval = 500
+last_switch = time.ticks_ms()
+
 def get_lat_lon():
     lat = lon = None                       # create lat and lon variable with None as default value
     if gps.receive_nmea_data():            # check if data is recieved
@@ -54,39 +82,75 @@ def get_lat_lon():
 client = TBDeviceMqttClient(secrets.SERVER_IP_ADDRESS, access_token = secrets.ACCESS_TOKEN)
 client.connect()                           # Connecting to ThingsBoard
 print("connected to thingsboard, starting to send and receive data")
+
 while True:
     try:
-        
-        if gc.mem_free() < 2000:          # free memory if below 2000 bytes left
+        # Kontrol af ledig hukommelse
+        if gc.mem_free() < 2000:
             print("Garbage collected!")
-            gc.collect()                  # free memory 
-        
-        
+            gc.collect()
+
+        # Manuel test af buzzer og LED
+        if button.value() == 0:
+            led1.on()
+            led2.value(0)
+            led3.value(1)
+
+            if time.ticks_diff(time.ticks_ms(), last_switch) >= frequency_interval:
+
+                if current_frequency == 440:
+                    current_frequency = 220
+                else:
+                    current_frequency = 440
+
+                last_switch = time.ticks_ms()
+
+            buzzer_pwm.freq(current_frequency)
+            buzzer_pwm.duty(512)
+
+        else:
+            led1.off()
+            led2.value(1)
+            led3.value(0)
+            buzzer_pwm.duty(0)
+            current_frequency = 440
+            last_switch = time.ticks_ms()
+
+        # DHT11 temperaturmåling
         if time.ticks_diff(time.ticks_ms(), next_time) >= 0:
             next_time = time.ticks_add(time.ticks_ms(), event_delay)
             dht11.measure()
             temp = dht11.temperature()
             print('Temperatur: %3d *C' % temp)
-            
 
-            
-        lat_lon = get_lat_lon()           # multiple returns in tuple format
-        
+        # GPS-aflæsning
+        lat_lon = get_lat_lon()
+
+        # ThingsBoard telemetry
         if time.ticks_diff(time.ticks_ms(), next_telemetry_time) >= 0 and lat_lon:
-            next_telemetry_time = time.ticks_add(time.ticks_ms(), telemetry_interval)
-            print(f"free memory: {gc.mem_free()}") # monitor memory left
+            next_telemetry_time = time.ticks_add(
+                time.ticks_ms(), telemetry_interval
+            )
 
-#           print(lat_lon) #printer kun lattitude og longtitude
+            print(f"free memory: {gc.mem_free()}")
+
             if lat_lon:
-                # store telemetry in dictionary      
-                telemetry = {'latitude': lat_lon[0], 'longitude': lat_lon[1], 'speed': gps.get_speed(), 'course': gps.get_course(), 'temperature': temp}
+                telemetry = {
+                    'latitude': lat_lon[0],
+                    'longitude': lat_lon[1],
+                    'speed': gps.get_speed(),
+                    'course': gps.get_course(),
+                    'temperature': temp
+                }
+
                 print(telemetry)
-                
-                client.send_telemetry(telemetry) #Sending telemetry                           # send telemetry once every second
-   
+                client.send_telemetry(telemetry)
+
     except KeyboardInterrupt:
+        led1.off()
+        buzzer_pwm.duty(0)
         print("Disconnected!")
-        client.disconnect()               # Disconnecting from ThingsBoard
-        reset()                           # reset ESP32
+        client.disconnect()
+        reset()
 
         
