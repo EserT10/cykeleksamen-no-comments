@@ -4,11 +4,11 @@ from machine import Pin
 import dht
 from umqtt.simple import MQTTClient
 
-# WIFI
+
 SSID = "Gruppe5A"
 PASSWORD = "DivineOrb"
 
-# MQTT 
+
 MQTT_BROKER = "192.168.3.10"
 MQTT_USER = "gruppe5a"
 MQTT_PASSWORD = "DivineOrb"
@@ -23,7 +23,7 @@ client = MQTTClient(
 
 sensor = dht.DHT11(Pin(19))
 
-# WiFi
+
 wlan = network.WLAN(network.STA_IF)
 wlan.active(True)
 
@@ -37,7 +37,7 @@ if not wlan.isconnected():
 print("WiFi OK")
 print(wlan.ifconfig())
 
-# MQTT
+
 print("Forbinder til MQTT...")
 client.connect()
 print("MQTT OK")
@@ -54,14 +54,14 @@ while True:
         client.publish(
             b"esp32/temperature",
             str(temp).encode()
-            #print("temperatur er indkodet")
+            
         )
         
         print("Sender fugtighed")
         client.publish(
             b"esp32/humidity",
             str(hum).encode()
-            #print("fugtighed er indkodet")
+            
         )
 
     except Exception as e:

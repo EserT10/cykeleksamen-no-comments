@@ -6,15 +6,15 @@ import time
 from machine import Pin
 import dht
 
-# WiFi
+
 SSID = "EK-PUBLIC"
 PASSWORD = "-"
 
-# ThingsBoard
-THINGSBOARD_HOST = "eu.thingsboard.cloud"  # eller din egen server
+
+THINGSBOARD_HOST = "eu.thingsboard.cloud"  
 ACCESS_TOKEN = "tlPPEMKZTOmvkKAtk5KA"
 
-# DHT11 pÃ¥ GPIO4
+
 dht_sensor = dht.DHT11(Pin(19))
 
 def connect_wifi():
